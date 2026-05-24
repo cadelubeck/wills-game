@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Will's Ghost Adventure</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -14,7 +15,7 @@ body {
   min-height: 100vh;
   font-family: 'Courier New', monospace;
 }
-canvas { display: block; cursor: default; }
+canvas { display: block; cursor: default; touch-action: none; width: min(900px, 100vw); aspect-ratio: 900 / 520; }
 #hint { color: #aaaacc; font-size: 13px; font-weight: bold; margin-top: 8px; letter-spacing: 1.5px; }
 #certControls {
   display: none;
@@ -53,9 +54,71 @@ canvas { display: block; cursor: default; }
 #certButtons button:hover { background: #2a2a5a; border-color: #aaaaff; color: #e8eeff; }
 #printBtn { border-color: #44aa66 !important; color: #44ff88 !important; }
 #printBtn:hover { background: #0a2a1a !important; }
+/* ── Mobile controls ─────────────────────────── */
+#mobileControls {
+  display: none;
+  width: 100%;
+  max-width: 900px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 24px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#dpad { display: flex; flex-direction: column; gap: 6px; }
+.drow { display: flex; gap: 6px; align-items: center; justify-content: center; }
+.dctr { width: 58px; height: 58px; }
+.dbtn {
+  width: 58px; height: 58px;
+  background: rgba(60,60,160,0.35);
+  border: 2px solid rgba(120,120,220,0.55);
+  border-radius: 12px;
+  color: #aaaaff;
+  font-size: 22px;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  display: flex; align-items: center; justify-content: center;
+}
+.dbtn:active { background: rgba(120,120,220,0.55); }
+#atkBtn {
+  width: 94px; height: 94px; border-radius: 50%;
+  background: rgba(160,60,60,0.35);
+  border: 2px solid rgba(220,100,100,0.55);
+  color: #ffaaaa;
+  font-size: 14px; font-weight: bold; letter-spacing: 1px;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  display: flex; align-items: center; justify-content: center;
+}
+#atkBtn:active { background: rgba(220,100,100,0.55); }
+#mobileDeathControls {
+  display: none;
+  gap: 16px;
+  margin-top: 8px;
+}
+#mobileDeathControls button {
+  background: #1a1a3a;
+  border: 1px solid #5555aa;
+  border-radius: 6px;
+  color: #aaaaff;
+  cursor: pointer;
+  font-family: 'Courier New', monospace;
+  font-size: 15px;
+  letter-spacing: 1px;
+  padding: 12px 20px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (pointer: coarse) {
+  body { overflow: hidden; }
+  #mobileControls { display: flex; }
+  #hint { display: none; }
+}
 @media print {
   body { background: white; justify-content: flex-start; }
-  #hint, #certControls { display: none !important; }
+  #hint, #certControls, #mobileControls, #mobileDeathControls { display: none !important; }
   canvas { width: 100%; height: auto; }
 }
 </style>
@@ -70,6 +133,22 @@ canvas { display: block; cursor: default; }
     <button id="printBtn" onclick="window.print()">🖨 Print Certificate</button>
     <button onclick="playAgain()">▶ Play Again</button>
   </div>
+</div>
+<div id="mobileControls">
+  <div id="dpad">
+    <div class="drow"><button class="dbtn" id="btnUp">▲</button></div>
+    <div class="drow">
+      <button class="dbtn" id="btnLeft">◀</button>
+      <div class="dctr"></div>
+      <button class="dbtn" id="btnRight">▶</button>
+    </div>
+    <div class="drow"><button class="dbtn" id="btnDown">▼</button></div>
+  </div>
+  <button id="atkBtn">ATTACK</button>
+</div>
+<div id="mobileDeathControls">
+  <button id="deathBtn1">Restart Level</button>
+  <button id="deathBtn2">Restart All</button>
 </div>
 <script>
 // ═══════════════════════════════════════════════════
@@ -1605,6 +1684,7 @@ function render() {
 
 function loop(ts) {
   update(ts);
+  updateMobileUI();
   render();
   requestAnimationFrame(loop);
 }
@@ -1612,6 +1692,51 @@ function loop(ts) {
 document.getElementById('nameInput').addEventListener('input', () => {
   if (STATE === 'CERT') render();
 });
+
+// ── Mobile touch controls ──────────────────────────────
+const _isTouch = window.matchMedia('(pointer: coarse)').matches;
+let _prevMobileState = null;
+
+function updateMobileUI() {
+  if (!_isTouch) return;
+  if (STATE === _prevMobileState) return;
+  _prevMobileState = STATE;
+  const mc = document.getElementById('mobileControls');
+  const dc = document.getElementById('mobileDeathControls');
+  mc.style.display = STATE === 'PLAYING' ? 'flex' : 'none';
+  dc.style.display = STATE === 'DEATH' ? 'flex' : 'none';
+}
+
+if (_isTouch) {
+  function mobileCtrl(id, code) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      if (!keys[code]) press[code] = true;
+      keys[code] = true;
+    });
+    el.addEventListener('pointerup',     () => { keys[code] = false; });
+    el.addEventListener('pointercancel', () => { keys[code] = false; });
+  }
+  mobileCtrl('btnUp',    'ArrowUp');
+  mobileCtrl('btnDown',  'ArrowDown');
+  mobileCtrl('btnLeft',  'ArrowLeft');
+  mobileCtrl('btnRight', 'ArrowRight');
+  mobileCtrl('atkBtn',   'Space');
+
+  canvas.addEventListener('pointerdown', () => {
+    if (STATE === 'MENU' || STATE === 'LEVEL_CLEAR') press['Space'] = true;
+  });
+
+  document.getElementById('deathBtn1').addEventListener('click', () => {
+    if (STATE === 'DEATH') press['Digit1'] = true;
+  });
+  document.getElementById('deathBtn2').addEventListener('click', () => {
+    if (STATE === 'DEATH') press['Digit2'] = true;
+  });
+}
 
 requestAnimationFrame(loop);
 </script>
