@@ -1456,7 +1456,8 @@ function drawMenu() {
 
   if(Math.floor(Date.now()/600)%2===0){
     ctx.fillStyle='#44ff88'; ctx.font='bold 20px Courier New';
-    ctx.fillText('PRESS ENTER OR SPACE TO START', W/2, 425);
+    const _mob = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    ctx.fillText(_mob ? 'TAP SCREEN TO START' : 'PRESS ENTER OR SPACE TO START', W/2, 425);
   }
   ctx.fillStyle='#8888aa'; ctx.font='13px Courier New';
   ctx.fillText('Defeat all enemies in a room to open the door', W/2, 460);
@@ -1694,7 +1695,7 @@ document.getElementById('nameInput').addEventListener('input', () => {
 });
 
 // ── Mobile touch controls ──────────────────────────────
-const _isTouch = window.matchMedia('(pointer: coarse)').matches;
+const _isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 let _prevMobileState = null;
 
 function updateMobileUI() {
@@ -1711,14 +1712,16 @@ if (_isTouch) {
   function mobileCtrl(id, code) {
     const el = document.getElementById(id);
     if (!el) return;
-    el.addEventListener('pointerdown', e => {
+    el.addEventListener('touchstart', e => {
       e.preventDefault();
-      el.setPointerCapture(e.pointerId);
       if (!keys[code]) press[code] = true;
       keys[code] = true;
-    });
-    el.addEventListener('pointerup',     () => { keys[code] = false; });
-    el.addEventListener('pointercancel', () => { keys[code] = false; });
+    }, { passive: false });
+    el.addEventListener('touchend', e => {
+      e.preventDefault();
+      keys[code] = false;
+    }, { passive: false });
+    el.addEventListener('touchcancel', () => { keys[code] = false; });
   }
   mobileCtrl('btnUp',    'ArrowUp');
   mobileCtrl('btnDown',  'ArrowDown');
@@ -1726,16 +1729,19 @@ if (_isTouch) {
   mobileCtrl('btnRight', 'ArrowRight');
   mobileCtrl('atkBtn',   'Space');
 
-  canvas.addEventListener('pointerdown', () => {
+  canvas.addEventListener('touchstart', e => {
+    e.preventDefault();
     if (STATE === 'MENU' || STATE === 'LEVEL_CLEAR') press['Space'] = true;
-  });
+  }, { passive: false });
 
-  document.getElementById('deathBtn1').addEventListener('click', () => {
+  document.getElementById('deathBtn1').addEventListener('touchstart', e => {
+    e.preventDefault();
     if (STATE === 'DEATH') press['Digit1'] = true;
-  });
-  document.getElementById('deathBtn2').addEventListener('click', () => {
+  }, { passive: false });
+  document.getElementById('deathBtn2').addEventListener('touchstart', e => {
+    e.preventDefault();
     if (STATE === 'DEATH') press['Digit2'] = true;
-  });
+  }, { passive: false });
 }
 
 requestAnimationFrame(loop);
